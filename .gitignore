@@ -1,0 +1,12 @@
+# Large model weights — fetched separately (see engine-spike/README.md)
+*.gguf
+
+# XcodeGen output (regenerate with: xcodegen generate)
+*.xcodeproj/
+
+# Xcode build artifacts
+build/
+DerivedData/
+.DS_Store
+*.xcuserstate
+xcuserdata/
