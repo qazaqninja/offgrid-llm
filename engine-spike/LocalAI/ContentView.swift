@@ -180,16 +180,14 @@ final class ChatStore: ObservableObject {
         if conversations.isEmpty { newConversation() } else { currentID = conversations.first?.id }
     }
 
-    var current: Conversation? { conversations.first { $0.id == currentID } }
-
-    func newConversation() {
+    @discardableResult
+    func newConversation() -> UUID {
         let c = Conversation()
         conversations.insert(c, at: 0)
         currentID = c.id
         save()
+        return c.id
     }
-
-    func select(_ id: UUID) { currentID = id }
 
     func delete(_ id: UUID) {
         conversations.removeAll { $0.id == id }
@@ -271,39 +269,28 @@ final class ChatStore: ObservableObject {
 
 struct ContentView: View {
     @StateObject private var models = ModelManager()
-    @StateObject private var chat = ChatStore()
+    @StateObject private var chat: ChatStore
     @State private var showModels = false
-    @State private var drawerOpen = false
+    @State private var path: [UUID]   // [] = chats list (root); [id] = that chat pushed on top
 
-    private func openDrawer()  { withAnimation(.easeOut(duration: 0.25)) { drawerOpen = true } }
-    private func closeDrawer() { withAnimation(.easeOut(duration: 0.25)) { drawerOpen = false } }
+    init() {
+        // Launch straight into the current chat, with the list as the root beneath it: the
+        // back button pops to the list (slides in from the left), tapping a chat pushes (from the right).
+        let store = ChatStore()
+        _chat = StateObject(wrappedValue: store)
+        _path = State(initialValue: store.currentID.map { [$0] } ?? [])
+    }
+
+    private func open(_ id: UUID) { chat.currentID = id; path = [id] }
+    private func newChat() { open(chat.newConversation()) }
 
     var body: some View {
-        ZStack(alignment: .leading) {
-            NavigationStack {
-                ChatView(chat: chat, models: models, showModels: $showModels, openList: { openDrawer() })
-            }
-
-            if drawerOpen {
-                // Dimmed chat behind; tap to dismiss.
-                Color.black.opacity(0.3)
-                    .ignoresSafeArea()
-                    .transition(.opacity)
-                    .onTapGesture { closeDrawer() }
-
-                // Drawer slides in from the left; swipe right-to-left to dismiss.
-                ChatListPanel(chat: chat, close: closeDrawer)
-                    .frame(maxWidth: 320, maxHeight: .infinity, alignment: .leading)
-                    .background(Theme.bg.ignoresSafeArea())
-                    .transition(.move(edge: .leading))
-                    .gesture(
-                        DragGesture(minimumDistance: 20).onEnded { v in
-                            if v.translation.width < -50, abs(v.translation.width) > abs(v.translation.height) {
-                                closeDrawer()
-                            }
-                        }
-                    )
-            }
+        NavigationStack(path: $path) {
+            ChatListView(chat: chat, showModels: $showModels, newChat: newChat)
+                .navigationDestination(for: UUID.self) { id in
+                    ChatView(chat: chat, models: models, showModels: $showModels,
+                             conversationID: id, newChat: newChat)
+                }
         }
         .tint(Theme.accent)
         .sheet(isPresented: $showModels) { ModelPickerView(models: models) }
@@ -315,40 +302,37 @@ struct ContentView: View {
     }
 }
 
-// The Chats drawer: slides in from the left over the chat. Tap a row / new chat,
-// tap the dimmed chat, or swipe right-to-left to close and return to the conversation.
-struct ChatListPanel: View {
+// Root of the stack: the chats list. Tapping a row pushes that conversation (slides in from
+// the right); the back button / left-edge swipe pops back here (the list slides in from the left).
+struct ChatListView: View {
     @ObservedObject var chat: ChatStore
-    var close: () -> Void
+    @Binding var showModels: Bool
+    var newChat: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Text("Chats").font(.title3.weight(.semibold)).foregroundStyle(Theme.textPrimary)
-                Spacer()
-                Button { chat.newConversation(); close() } label: {
-                    Image(systemName: "square.and.pencil").foregroundStyle(Theme.accent)
+        List {
+            ForEach(chat.conversations) { c in
+                NavigationLink(value: c.id) {
+                    ConversationRow(conversation: c, isSelected: c.id == chat.currentID)
                 }
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+                .listRowInsets(.init(top: 2, leading: 10, bottom: 2, trailing: 10))
             }
-            .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 8)
-
-            List {
-                ForEach(chat.conversations) { c in
-                    Button { chat.select(c.id); close() } label: {
-                        ConversationRow(conversation: c, isSelected: c.id == chat.currentID)
-                    }
-                    .buttonStyle(.plain)
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-                    .listRowInsets(.init(top: 2, leading: 10, bottom: 2, trailing: 10))
-                }
-                .onDelete { offsets in
-                    let ids = offsets.map { chat.conversations[$0].id }
-                    ids.forEach { chat.delete($0) }
-                }
+            .onDelete { offsets in
+                let ids = offsets.map { chat.conversations[$0].id }
+                ids.forEach { chat.delete($0) }
             }
-            .listStyle(.plain)
-            .scrollContentBackground(.hidden)
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(Theme.bg)
+        .navigationTitle("Chats")
+        .toolbar {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button { newChat() } label: { Image(systemName: "square.and.pencil") }
+                Button { showModels = true } label: { Image(systemName: "cpu") }
+            }
         }
     }
 }
@@ -376,10 +360,12 @@ struct ChatView: View {
     @ObservedObject var chat: ChatStore
     @ObservedObject var models: ModelManager
     @Binding var showModels: Bool
-    var openList: () -> Void
+    let conversationID: UUID
+    var newChat: () -> Void
     @State private var input = ""
     @FocusState private var focused: Bool
 
+    private var conversation: Conversation? { chat.conversations.first { $0.id == conversationID } }
     private var ready: Bool { models.loadedName != nil }
     private var canSend: Bool {
         ready && !chat.isGenerating && !input.trimmingCharacters(in: .whitespaces).isEmpty
@@ -389,14 +375,12 @@ struct ChatView: View {
         messages
             .background(Theme.bg)
             .safeAreaInset(edge: .bottom) { footer }
-            .navigationTitle(chat.current?.title ?? "Chat")
+            .navigationTitle(conversation?.title ?? "Chat")
             .navigationBarTitleDisplayMode(.inline)
+            .onAppear { chat.currentID = conversationID }   // route send() to this conversation
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button { openList() } label: { Image(systemName: "line.3.horizontal") }
-                }
                 ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button { chat.newConversation() } label: { Image(systemName: "square.and.pencil") }
+                    Button { newChat() } label: { Image(systemName: "square.and.pencil") }
                     Button { showModels = true } label: { Image(systemName: "cpu") }
                 }
             }
@@ -406,7 +390,7 @@ struct ChatView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 24) {   // generous spacing = calm Claude rhythm
-                    let msgs = chat.current?.messages ?? []
+                    let msgs = conversation?.messages ?? []
                     if msgs.isEmpty {
                         Text(ready ? "Ask anything. Runs fully offline."
                                    : "Load a model to start chatting.")
@@ -418,8 +402,8 @@ struct ChatView: View {
                 }
                 .padding(.horizontal, 18).padding(.vertical, 16)
             }
-            .onChange(of: chat.current?.messages.last?.text) { _, _ in
-                if let last = chat.current?.messages.last?.id {
+            .onChange(of: conversation?.messages.last?.text) { _, _ in
+                if let last = conversation?.messages.last?.id {
                     withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(last, anchor: .bottom) }
                 }
             }

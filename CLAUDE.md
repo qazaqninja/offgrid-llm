@@ -47,5 +47,7 @@ SwiftUI, Claude-style warm UI. Currently a working spike under `engine-spike/`.
 Matches the Claude iOS app: warm palette (ivory `#FAF9F5` / charcoal `#262624`,
 coral accent `#D97757`), flat (no glass, no shadows). Assistant replies render as
 plain Markdown on the background (no bubble); the user turn gets a subtle tonal
-bubble. Left-drawer chat list (slides in from the left, swipe right-to-left to
-dismiss). All color/spacing tokens live in the `Theme` enum.
+bubble. Native `NavigationStack` push/pop: the chats list is the root, a chat is
+pushed on top. Launches into the current chat; its back button pops to the list
+(slides in from the left), tapping a chat pushes it (from the right). All
+color/spacing tokens live in the `Theme` enum.
