@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct LocalLLMSpikeApp: App {
+struct LocalAIApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView()

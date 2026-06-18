@@ -1,24 +1,23 @@
-# XcodeGen project spec. With xcodegen installed (`brew install xcodegen`):
-#   1. drop the .gguf into LocalLLMSpike/ (see README step 1)
-#   2. run `xcodegen generate`
-#   3. open LocalLLMSpike.xcodeproj, set your Team, run on a real device
-# No XcodeGen? Follow the manual Xcode steps in README instead.
-name: LocalLLMSpike
+# XcodeGen project spec. With xcodegen installed (brew install xcodegen):
+#   1. fetch the model into LocalAI/ (see README)
+#   2. run: xcodegen generate
+#   3. open LocalAI.xcodeproj, set your Team, run on a real device
+name: LocalAI
 options:
-  bundleIdPrefix: com.offgrid
+  bundleIdPrefix: com.localai
   deploymentTarget:
-    iOS: "26.0"   # Liquid Glass APIs (.glassEffect, GlassEffectContainer, .glass button styles) require iOS 26
+    iOS: "26.0"
   createIntermediateGroups: true
 packages:
   LocalLLMClient:
     url: https://github.com/tattn/LocalLLMClient.git
     branch: main   # package ships no semver tag yet; pin a revision later for reproducibility
 targets:
-  LocalLLMSpike:
+  LocalAI:
     type: application
     platform: iOS
     sources:
-      - path: LocalLLMSpike   # includes the .gguf as a bundled resource automatically
+      - path: LocalAI   # includes the .gguf as a bundled resource automatically
     dependencies:
       - package: LocalLLMClient
         product: LocalLLMClient
@@ -26,14 +25,13 @@ targets:
         product: LocalLLMClientLlama
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.offgrid.LocalLLMSpike
+        PRODUCT_BUNDLE_IDENTIFIER: com.localai.app
         GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: "local-ai"   # home-screen name
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         TARGETED_DEVICE_FAMILY: "1"
-        SWIFT_VERSION: "5.0"     # Swift 5 language mode — relaxed concurrency, avoids Sendable churn for a spike
-        SWIFT_OBJC_INTEROP_MODE: objcxx   # REQUIRED: LocalLLMClientLlamaC includes <memory> (C++ stdlib). The package's
-                                          # module map has no `requires cplusplus`, so the app target must opt into C++ interop.
-                                          # Matches the repo's own Example app. ("C++ and Objective-C Interoperability" = C++/Obj-C++)
+        SWIFT_VERSION: "5.0"
+        SWIFT_OBJC_INTEROP_MODE: objcxx   # required: LocalLLMClientLlamaC includes <memory> (C++ stdlib)
         MARKETING_VERSION: "0.1"
         CURRENT_PROJECT_VERSION: "1"

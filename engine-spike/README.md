@@ -24,11 +24,11 @@ is fully on-device.
 From this `engine-spike/` folder:
 
 ```sh
-curl -L -o LocalLLMSpike/qwen2.5-1.5b-instruct-q4_k_m.gguf \
+curl -L -o LocalAI/qwen2.5-1.5b-instruct-q4_k_m.gguf \
   "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf?download=true"
 ```
 
-The file must land at `LocalLLMSpike/qwen2.5-1.5b-instruct-q4_k_m.gguf`. The app
+The file must land at `LocalAI/qwen2.5-1.5b-instruct-q4_k_m.gguf`. The app
 loads it by that exact name (`ContentView.swift`, `modelResourceName`).
 
 Smaller/alternative models if you want to swap (rename the file or update
@@ -44,15 +44,15 @@ Smaller/alternative models if you want to swap (rename the file or update
 ```sh
 brew install xcodegen   # if you don't have it
 xcodegen generate
-open LocalLLMSpike.xcodeproj
+open LocalAI.xcodeproj
 ```
 
 `project.yml` wires the package, the iOS 17 target, and bundles the `.gguf`
-automatically (it sits in the `LocalLLMSpike/` sources folder).
+automatically (it sits in the `LocalAI/` sources folder).
 
 ### Manual path (no XcodeGen)
 
-1. Xcode → File → New → Project → iOS → **App**. Name `LocalLLMSpike`,
+1. Xcode → File → New → Project → iOS → **App**. Name `LocalAI`,
    Interface **SwiftUI**, Language **Swift**. Uncheck tests/Core Data.
 2. Target → General → Minimum Deployments → iOS **17.0**.
 3. File → **Add Package Dependencies…** → paste
@@ -60,7 +60,7 @@ automatically (it sits in the `LocalLLMSpike/` sources folder).
    → Add Package. Link products **`LocalLLMClient`** and **`LocalLLMClientLlama`**
    to the app target. (Skip MLX / FoundationModels — not needed for GGUF.)
 4. Delete the generated `ContentView.swift` / app file and drag in the two files
-   from `LocalLLMSpike/` here (`LocalLLMSpikeApp.swift`, `ContentView.swift`).
+   from `LocalAI/` here (`LocalAIApp.swift`, `ContentView.swift`).
 5. Drag `qwen2.5-1.5b-instruct-q4_k_m.gguf` into the project. Check **Copy items
    if needed** and confirm it appears under Target → Build Phases → **Copy Bundle
    Resources**.
@@ -117,7 +117,7 @@ If it crashes on load, see Memory below.
 - **`already exists unexpectedly` during resolve.** Two resolvers hit the same
   DerivedData. Never run `xcodebuild -resolvePackageDependencies` on the CLI while
   Xcode has the project open. Pick one. To recover: quit Xcode, then
-  `rm -rf ~/Library/Developer/Xcode/DerivedData/LocalLLMSpike-*` and reopen.
+  `rm -rf ~/Library/Developer/Xcode/DerivedData/LocalAI-*` and reopen.
 - **`utils.h: 'memory' file not found` / `could not build module
   'LocalLLMClientLlamaC'`.** `<memory>` is a C++ stdlib header; the package's C++
   module isn't being compiled as C++ because its module map lacks `requires
